@@ -33,7 +33,6 @@ export class MockEventEmitter {
   }
 
   private getDelay(index: number) {
-    // Make it feel real (not constant)
     return index * 800 + Math.random() * 300;
   }
 }
