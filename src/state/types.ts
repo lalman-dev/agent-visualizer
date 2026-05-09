@@ -7,8 +7,6 @@ export type TaskStatus =
   | "failed"
   | "cancelled";
 
-// core models
-
 export interface ToolCall {
   id: string;
   tool: string;
@@ -65,8 +63,6 @@ export interface RunState {
     citations: any[];
   };
 }
-
-// Event types
 
 export type Event =
   | RunStartedEvent
