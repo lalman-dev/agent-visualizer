@@ -16,6 +16,10 @@ Agent Visualizer makes the entire execution process visible.
 
 ---
 
+![Agent Visualizer Demo](public/demo.gif)
+
+---
+
 ## The Problem
 
 Modern AI systems aren't simple request–response flows. A single user query can spawn:
