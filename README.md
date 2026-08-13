@@ -1,6 +1,6 @@
 <div align="center">
 
-# Agent Visualizer
+# FLUX - An Agent Workflow Visualizer
 
 **Real-time execution platform for AI multi-agent workflows.**
 
