@@ -87,9 +87,6 @@ function App() {
         {/* WORDMARK + SWITCHER */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <p className="text-[10px] font-mono tracking-widest text-zinc-600 uppercase">
-              JcurveIQ
-            </p>
             <h1 className="text-sm font-semibold text-zinc-300 tracking-tight">
               Agent Run Panel
             </h1>
