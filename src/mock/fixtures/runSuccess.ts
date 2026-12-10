@@ -1,6 +1,6 @@
 import type { Event } from "../../state/types";
 
-const START = Date.now();
+const START = 1_700_000_000_000;
 
 export const runSuccessEvents: readonly Event[] = [
   {

@@ -12,6 +12,7 @@ export interface ToolCall {
   tool: string;
   input: string;
   output?: string;
+  status?: "pending" | "running" | "complete" | "failed";
 }
 
 export interface OutputChunk {
@@ -46,6 +47,13 @@ export interface AgentThought {
   timestamp: number;
 }
 
+export interface Citation {
+  ref_id: string;
+  title: string;
+  source: string;
+  page?: number;
+}
+
 export interface RunState {
   id: string | null;
   query: string;
@@ -58,9 +66,10 @@ export interface RunState {
 
   agentThoughts: AgentThought[];
 
+  error?: string | null;
   finalOutput?: {
     summary: string;
-    citations: any[];
+    citations: Citation[];
   };
 }
 
@@ -97,6 +106,7 @@ export interface ToolCallEvent {
   type: "tool_call";
   task_id: string;
   tool: string;
+  call_id?: string;
   input_summary: string;
   timestamp: number;
 }
@@ -105,6 +115,7 @@ export interface ToolResultEvent {
   type: "tool_result";
   task_id: string;
   tool: string;
+  call_id?: string;
   output_summary: string;
   timestamp: number;
 }
@@ -143,7 +154,7 @@ export interface RunCompleteEvent {
   task_count: number;
   output: {
     summary: string;
-    citations: any[];
+    citations: Citation[];
   };
   timestamp: number;
 }

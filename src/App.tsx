@@ -1,132 +1,149 @@
-import { RunHeader } from "./components/RunHeader";
+import { useMemo, useState } from "react";
 import { TaskList } from "./components/TaskList";
+import { AgentThoughts } from "./components/AgentThoughts";
 import { useAgentRun } from "./state/useAgentRun";
 import { runSuccessEvents } from "./mock/fixtures/runSuccess";
 import { runErrorEvents } from "./mock/fixtures/runError";
-import { AgentThoughts } from "./components/AgentThoughts";
-import { useState } from "react";
+import { calculateMetrics } from "./modules/metrics/calculateMetrics";
 
-function RunPanel({ fixture }: { fixture: "success" | "error" }) {
+type Fixture = "success" | "error" | "idle";
+
+function Icon({ children }: { children: string }) {
+  return <span className="nav-icon" aria-hidden="true">{children}</span>;
+}
+
+function MetricCard({ label, value, detail, accent = "neutral" }: {
+  label: string; value: string | number; detail: string;
+  accent?: "neutral" | "green" | "blue" | "violet";
+}) {
+  return <article className="metric-card">
+    <div className="metric-topline"><span>{label}</span><span className={`metric-mark ${accent}`} /></div>
+    <div className="metric-value">{value}</div>
+    <div className="metric-detail">{detail}</div>
+  </article>;
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const label = status === "complete" ? "Completed" : status === "failed" ? "Failed" : status === "running" ? "Running" : "Idle";
+  return <span className={`status-badge status-${status}`}><span className="status-dot" />{label}</span>;
+}
+
+function RunWorkspace({ fixture, onChangeFixture }: { fixture: Exclude<Fixture, "idle">; onChangeFixture: (fixture: Fixture) => void }) {
   const events = fixture === "success" ? runSuccessEvents : runErrorEvents;
-  const state = useAgentRun(events);
+  const run = useAgentRun(events);
+  const metrics = useMemo(() => calculateMetrics(run.tasks), [run.tasks]);
+  const agents = new Set(Object.values(run.tasks).map((task) => task.agent));
+  const toolCalls = Object.values(run.tasks).reduce((sum, task) => sum + task.toolCalls.length, 0);
+  const progress = metrics.totalTasks ? Math.round((metrics.completedTasks + metrics.failedTasks + metrics.cancelledTasks) / metrics.totalTasks * 100) : 0;
+  const selectedRunId = run.id ?? (fixture === "success" ? "run_001" : "run_002");
+  const output = run.finalOutput?.summary;
 
-  const total = state.taskOrder.length;
-  const done = Object.values(state.tasks).filter(
-    (t) => t.status === "complete" || t.status === "cancelled",
-  ).length;
-  const progress = total > 0 ? Math.round((done / total) * 100) : 0;
+  return <div className="workspace">
+    <header className="topbar">
+      <div className="breadcrumbs"><span>Workspace</span><b>/</b><span>Observability</span><b>/</b><strong>Run details</strong></div>
+      <div className="topbar-right"><span className="environment"><i /> DEMO ENVIRONMENT</span><button className="avatar-button" aria-label="Workspace profile">LC</button></div>
+    </header>
 
-  return (
-    <>
-      <RunHeader state={state} progress={progress} total={total} done={done} />
-      <TaskList state={state} />
-
-      {/* FINAL OUTPUT */}
-      {state.finalOutput && (
-        <div className="rounded-xl border border-emerald-800/50 bg-emerald-950/20 overflow-hidden">
-          <div className="px-4 py-3 border-b border-emerald-800/40 flex items-center gap-2">
-            <span className="text-emerald-400 text-xs">✦</span>
-            <p className="text-[10px] font-mono tracking-widest text-emerald-500 uppercase">
-              Final Output
-            </p>
-          </div>
-          <div className="px-4 py-4">
-            <p className="text-sm text-zinc-200 leading-relaxed">
-              {state.finalOutput.summary}
-            </p>
-            {state.finalOutput.citations?.length > 0 && (
-              <div className="mt-4 pt-3 border-t border-zinc-800 space-y-1">
-                <p className="text-[10px] font-mono tracking-widest text-zinc-600 uppercase mb-2">
-                  Citations
-                </p>
-                {state.finalOutput.citations.map((c) => (
-                  <p
-                    key={c.ref_id}
-                    className="text-[11px] font-mono text-zinc-500"
-                  >
-                    <span className="text-zinc-600">[{c.ref_id}]</span>{" "}
-                    {c.title} —{" "}
-                    <span className="text-zinc-600">
-                      {c.source} p.{c.page}
-                    </span>
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
+    <main className="main-content">
+      <div className="page-heading">
+        <div><div className="eyebrow">AGENT OBSERVABILITY <span>·</span> RUN INSPECTOR</div><h1>Run overview</h1><p>Inspect execution flow, agent activity and runtime performance.</p></div>
+        <div className="scenario-switcher" aria-label="Choose demo scenario">
+          <button className={fixture === "success" ? "selected" : ""} onClick={() => onChangeFixture("success")}>Successful run</button>
+          <button className={fixture === "error" ? "selected" : ""} onClick={() => onChangeFixture("error")}>Failed run</button>
+          <button onClick={() => onChangeFixture("idle")}>Reset</button>
         </div>
-      )}
+      </div>
 
-      {/* RUN ERROR */}
-      {state.status === "failed" && (
-        <div className="rounded-xl border border-red-900/50 bg-red-950/20 overflow-hidden">
-          <div className="px-4 py-3 border-b border-red-900/40 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            <p className="text-[10px] font-mono tracking-widest text-red-500 uppercase">
-              Run Failed
-            </p>
-          </div>
-          <p className="px-4 py-3 text-xs text-red-400 leading-relaxed">
-            Coordinator encountered an unrecoverable error. Partial results may
-            be available above.
-          </p>
+      <section className="metrics-grid" aria-label="Run metrics">
+        <MetricCard label="TOTAL TASKS" value={metrics.totalTasks} detail={`${metrics.completedTasks} completed · ${metrics.runningTasks} active`} accent="green" />
+        <MetricCard label="AGENTS INVOLVED" value={agents.size} detail="Distinct worker identities" accent="blue" />
+        <MetricCard label="TOOL INVOCATIONS" value={toolCalls} detail="Across all task executions" accent="violet" />
+        <MetricCard label="COMPLETION RATE" value={`${metrics.completionRate}%`} detail={`${metrics.failedTasks} failed · ${metrics.cancelledTasks} cancelled`} accent="green" />
+      </section>
+
+      <section className="run-summary panel">
+        <div className="run-summary-main">
+          <div className="run-title-row"><span className="run-kicker">CURRENT EXECUTION</span><StatusBadge status={run.status} /></div>
+          <h2>{run.query || "Waiting for execution…"}</h2>
+          <div className="run-metadata"><span><Icon>⌘</Icon>{selectedRunId}</span><span><Icon>◷</Icon>{run.playback.cursor} / {run.playback.total} events processed</span><span><Icon>◈</Icon>{agents.size} agents</span></div>
         </div>
-      )}
+        <div className="run-progress">
+          <div className="progress-copy"><span>Execution progress</span><strong>{progress}%</strong></div>
+          <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
+          <div className="progress-foot"><span>{metrics.completedTasks} tasks complete</span><span>{metrics.totalTasks} total</span></div>
+        </div>
+      </section>
 
-      <AgentThoughts thoughts={state.agentThoughts} />
-    </>
-  );
+      <section className="control-strip panel">
+        <div className="control-left">
+          <button className="primary-control" onClick={run.playback.playing ? run.controls.pause : run.controls.play}><span>{run.playback.playing ? "Ⅱ" : "▶"}</span>{run.playback.playing ? "Pause replay" : "Resume replay"}</button>
+          <button className="secondary-control" onClick={run.controls.step} disabled={run.playback.complete}><span>↦</span> Step event</button>
+          <span className="control-divider" />
+          <label className="speed-control">Playback speed<select value={run.playback.speed} onChange={(event) => run.controls.setSpeed(Number(event.target.value))}>{[0.25, 0.5, 1, 2, 4].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}</select></label>
+        </div>
+        <div className="control-right"><span className={run.playback.playing ? "live-indicator active" : "live-indicator"} />{run.playback.complete ? "REPLAY COMPLETE" : run.playback.playing ? "REPLAY IN PROGRESS" : "REPLAY PAUSED"}</div>
+      </section>
+
+      <div className="content-grid">
+        <section className="panel execution-panel">
+          <div className="panel-heading"><div><div className="section-eyebrow">EXECUTION TRACE</div><h3>Agent workflow</h3></div><span className="subtle-count">{metrics.totalTasks} TASKS</span></div>
+          <div className="execution-legend"><span><i className="legend-dot done" />Completed</span><span><i className="legend-dot active" />Running</span><span><i className="legend-dot failed" />Failed</span></div>
+          {run.taskOrder.length ? <TaskList state={run} /> : <div className="empty-state"><div className="empty-glyph">⌁</div><strong>Waiting for tasks</strong><p>Task nodes will appear as the coordinator dispatches work.</p></div>}
+        </section>
+
+        <aside className="inspector-column">
+          <section className="panel inspector-panel">
+            <div className="panel-heading"><div><div className="section-eyebrow">RUN INSPECTOR</div><h3>Execution details</h3></div><span className="inspector-symbol">⌘</span></div>
+            <div className="detail-list">
+              <div><span>Run ID</span><code>{selectedRunId}</code></div>
+              <div><span>Runtime mode</span><strong>Deterministic replay</strong></div>
+              <div><span>Orchestrator</span><strong>Coordinator</strong></div>
+              <div><span>Task state</span><strong>{metrics.completedTasks} / {metrics.totalTasks} complete</strong></div>
+              <div><span>Tool calls</span><strong>{toolCalls}</strong></div>
+            </div>
+          </section>
+          <section className="panel activity-panel">
+            <div className="panel-heading"><div><div className="section-eyebrow">EVENT STREAM</div><h3>Agent activity</h3></div><span className="subtle-count">{run.agentThoughts.length} EVENTS</span></div>
+            {run.agentThoughts.length ? <AgentThoughts thoughts={run.agentThoughts} /> : <p className="muted-note">Agent activity will appear here during execution.</p>}
+          </section>
+          {output && <section className="panel output-panel">
+            <div className="panel-heading"><div><div className="section-eyebrow">RUN ARTIFACT</div><h3>Final output</h3></div><span className="output-check">✓</span></div>
+            <p>{output}</p>{run.finalOutput?.citations?.length ? <div className="citation-count">{run.finalOutput.citations.length} source citations attached</div> : null}
+          </section>}
+          {run.status === "failed" && <section className="panel failure-panel"><div className="failure-title"><span>!</span><strong>Execution failed</strong></div><p>{run.error ?? "The run stopped unexpectedly."}</p></section>}
+        </aside>
+      </div>
+      <footer className="page-footer"><span>FLUX OBSERVABILITY</span><span>DETERMINISTIC REPLAY · LOCAL DEMO</span></footer>
+    </main>
+  </div>;
+}
+
+function EmptyDashboard({ onStart }: { onStart: () => void }) {
+  return <div className="empty-dashboard"><div className="empty-dashboard-card"><div className="empty-logo">F</div><div className="eyebrow">FLUX OBSERVABILITY</div><h1>Understand every agent run.</h1><p>Explore execution traces, inspect tool calls and follow multi-agent workflows in real time.</p><button className="primary-control" onClick={onStart}><span>▶</span> Load demo execution</button></div></div>;
 }
 
 function App() {
-  const [fixture, setFixture] = useState<"idle" | "success" | "error">("idle");
-
-  return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 py-10 px-4">
-      <div className="max-w-2xl mx-auto space-y-4">
-        {/* WORDMARK + SWITCHER */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-sm font-semibold text-zinc-300 tracking-tight">
-              Agent Run Panel
-            </h1>
-          </div>
-
-          <div className="flex gap-1.5">
-            {(["success", "error", "idle"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFixture(f)}
-                className={`text-[11px] font-mono px-3 py-1.5 rounded border transition-colors ${
-                  fixture === f
-                    ? "bg-zinc-700 border-zinc-600 text-zinc-100"
-                    : "bg-transparent border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300"
-                }`}
-              >
-                {f === "idle" ? "Reset" : f === "success" ? "Success" : "Error"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* IDLE STATE */}
-        {fixture === "idle" && (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-10 text-center">
-            <p className="text-2xl mb-3">◎</p>
-            <h2 className="text-sm font-semibold text-zinc-300 mb-1">
-              No active run
-            </h2>
-            <p className="text-xs text-zinc-600">
-              Select a scenario above to simulate an agent workflow
-            </p>
-          </div>
-        )}
-
-        {/* ACTIVE RUN */}
-        {fixture !== "idle" && <RunPanel key={fixture} fixture={fixture} />}
+  const [fixture, setFixture] = useState<Fixture>("success");
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand-lockup"><div className="brand-mark">F</div><div><strong>flux<span>.</span></strong><small>AGENT PLATFORM</small></div></div>
+      <div className="workspace-select"><div className="workspace-avatar">L</div><div><strong>Local workspace</strong><small>Development environment</small></div><span>⌄</span></div>
+      <div className="nav-section-label">WORKSPACE</div>
+      <nav className="side-nav" aria-label="Main navigation">
+        <div className="nav-item active"><Icon>▦</Icon><span>Overview</span><kbd>⌘ 1</kbd></div>
+        <div className="nav-item"><Icon>⌁</Icon><span>Runs</span></div>
+        <div className="nav-item"><Icon>◫</Icon><span>Agents</span></div>
+        <div className="nav-item"><Icon>◎</Icon><span>Evaluations</span><span className="nav-soon">SOON</span></div>
+      </nav>
+      <div className="nav-section-label project-label">DEVELOPMENT</div>
+      <div className="project-link"><span className="project-dot" /> agent-runtime <span className="project-menu">···</span></div>
+      <div className="sidebar-bottom">
+        <div className="usage-card"><div className="usage-top"><span>WORKSPACE USAGE</span><span>DEMO</span></div><div className="usage-meter"><i /></div><p>Local environment · no data synced</p></div>
+        <div className="user-profile"><div className="profile-avatar">LC</div><div><strong>Local developer</strong><small>Workspace owner</small></div><span>···</span></div>
       </div>
-    </div>
-  );
+    </aside>
+    {fixture === "idle" ? <EmptyDashboard onStart={() => setFixture("success")} /> : <RunWorkspace fixture={fixture} onChangeFixture={setFixture} />}
+  </div>;
 }
 
 export default App;
