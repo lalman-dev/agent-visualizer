@@ -5,6 +5,7 @@ import { useAgentRun } from "./state/useAgentRun";
 import { runSuccessEvents } from "./mock/fixtures/runSuccess";
 import { runErrorEvents } from "./mock/fixtures/runError";
 import { calculateMetrics } from "./modules/metrics/calculateMetrics";
+import { PersistenceConsole } from "./components/PersistenceConsole";
 
 type Fixture = "success" | "error" | "idle";
 
@@ -61,6 +62,8 @@ function RunWorkspace({ fixture, onChangeFixture }: { fixture: Exclude<Fixture, 
           <button onClick={() => onChangeFixture("idle")}>Reset</button>
         </div>
       </div>
+
+      <PersistenceConsole events={events} />
 
       <section className="metrics-grid" aria-label="Run metrics">
         <MetricCard label="TOTAL TASKS" value={metrics.totalTasks} detail={`${metrics.completedTasks} completed · ${metrics.runningTasks} active`} accent="green" />

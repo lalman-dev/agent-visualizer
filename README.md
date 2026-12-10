@@ -253,3 +253,53 @@ Open `http://localhost:5173`
 [github.com/lalman-dev](https://github.com/lalman-dev) &nbsp;·&nbsp;
 [linkedin.com/in/lalman-dev](https://linkedin.com/in/lalman-dev)
 
+
+
+## Sprint 04: local event API
+
+Requirements: Node.js 20+, Docker, and PostgreSQL (Docker Compose is provided).
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+npm install
+npm run api
+```
+
+In another terminal run `npm run dev`. The persistence console appears above the run metrics. Use **Persist current demo run** to create a durable run and write its event history. Select a stored run to reload its events, then connect the live stream. The API listens on `http://localhost:8787`; health is available at `/health`.
+
+The API applies `server/migrations/0001_event_pipeline.sql` at startup. Do not expose this development API to the public internet: authentication and project authorization are not included in this sprint.
+
+## Sprint 05 — Live local runtime and orchestration
+
+Sprint 05 adds a real execution lifecycle to the existing persisted event pipeline. It does **not** call an LLM or external provider; provider adapters are reserved for Sprint 06. The included local tools make orchestration behavior testable without API keys or network dependencies.
+
+### Runtime API
+
+- `GET /v1/runtime/workflows` — list registered workflows and tools.
+- `POST /v1/runtime/execute` — create a persisted run and start a workflow asynchronously.
+- `POST /v1/runs/:runId/cancel` — request cancellation of an active runtime run.
+- Existing run history and SSE endpoints expose runtime events immediately.
+
+Example:
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/v1/runtime/execute \\
+  -H 'Content-Type: application/json' \\
+  -d '{"query":"Compare agent orchestration patterns","workflow_id":"research_brief"}'
+```
+
+The response includes a `run_id`. Use that ID with `GET /v1/runs/:runId`, `/events`, or `/stream`.
+
+### Included runtime behavior
+
+- Coordinator with a registered workflow and tool registry.
+- Two worker tasks execute concurrently, then a dependent synthesis task runs.
+- Unique tool-call IDs and lifecycle events are persisted through the Sprint 04 event store.
+- Configurable per-task timeout and bounded retry count.
+- Cooperative cancellation endpoint.
+- Three deterministic local tools; no provider credentials are required.
+
+### Validation
+
+Run `npm run test` for runtime contract tests and `npm run check` for typecheck, lint, tests, and production build.

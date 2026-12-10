@@ -61,3 +61,11 @@ PostgreSQL
 4. Implement trace/span lifecycle.
 5. Introduce API and database packages.
 6. Implement live execution behind the same execution adapter.
+
+## Sprint 04 — persisted event pipeline
+
+The API is a Fastify modular-monolith boundary backed by PostgreSQL. `flux_runs` stores run metadata and the last committed sequence; `flux_events` is an append-only event log with a unique `(run_id, sequence)` constraint and globally unique event IDs. The ingestion transaction locks the run row before assigning sequences, so concurrent writers cannot interleave sequence allocation for one run. Client-provided event IDs make retries idempotent.
+
+The HTTP API exposes run creation/list/detail, cursor-based event retrieval, batch ingestion, and an SSE stream. SSE sends the durable backlog after the supplied cursor before registering the connection for newly committed events. Clients reconnect with `Last-Event-ID`; EventSource reconnects automatically. The browser's persistence console can create a run, persist the current fixture, reload stored history, and connect to its stream.
+
+Local development uses `docker compose up -d postgres`, then `npm install`, `npm run api`, and `npm run dev`. Configure `DATABASE_URL` using `.env.example`. This sprint does not add authentication or project-level authorization; the local API is a development boundary only and must not be exposed publicly without those controls.

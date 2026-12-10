@@ -59,3 +59,13 @@
 - [ ] Retention policies.
 - [ ] Load and security testing.
 - [ ] Deployment automation.
+
+## Sprint 04 — Event pipeline and persistence
+- [x] Versioned event envelope fields (event ID, run ID, sequence, schema version, type, timestamps, payload).
+- [x] PostgreSQL run and append-only event tables with indexes and uniqueness constraints.
+- [x] Transactional ingestion with per-run row locking and idempotent event IDs.
+- [x] Run creation, listing, detail, and cursor-based event retrieval APIs.
+- [x] SSE backlog recovery and live event fan-out.
+- [x] Frontend persistence console for fixture ingestion, stored-run retrieval, and stream connection.
+- [ ] Authentication, project isolation, rate limits, and production deployment hardening.
+- [ ] Automated API/database integration tests against PostgreSQL.
