@@ -52,5 +52,5 @@ export function useAgentRun(events: readonly Event[]) {
     if (emitterRef.current) setPlayback(emitterRef.current.getSnapshot());
   }, []);
 
-  return { ...state, playback, controls: { play, pause, step, setSpeed } };
+  return { ...state, events: [...events].sort((a, b) => a.timestamp - b.timestamp), playback, controls: { play, pause, step, setSpeed } };
 }

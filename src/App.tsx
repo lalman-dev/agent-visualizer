@@ -37,6 +37,14 @@ function RunWorkspace({ fixture, onChangeFixture }: { fixture: Exclude<Fixture, 
   const progress = metrics.totalTasks ? Math.round((metrics.completedTasks + metrics.failedTasks + metrics.cancelledTasks) / metrics.totalTasks * 100) : 0;
   const selectedRunId = run.id ?? (fixture === "success" ? "run_001" : "run_002");
   const output = run.finalOutput?.summary;
+  const [selectedEventIndex, setSelectedEventIndex] = useState<number | null>(null);
+  const selectedEvent = selectedEventIndex === null ? null : run.events[selectedEventIndex] ?? null;
+  const formatEventTime = (timestamp: number) => new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3 });
+  const eventSummary = (event: (typeof run.events)[number]) => {
+    const record = event as unknown as Record<string, unknown>;
+    const target = record.task_id ?? record.run_id ?? record.agent ?? "runtime";
+    return `${String(target)} · ${event.type.replaceAll("_", " ")}`;
+  };
 
   return <div className="workspace">
     <header className="topbar">
@@ -82,6 +90,27 @@ function RunWorkspace({ fixture, onChangeFixture }: { fixture: Exclude<Fixture, 
           <label className="speed-control">Playback speed<select value={run.playback.speed} onChange={(event) => run.controls.setSpeed(Number(event.target.value))}>{[0.25, 0.5, 1, 2, 4].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}</select></label>
         </div>
         <div className="control-right"><span className={run.playback.playing ? "live-indicator active" : "live-indicator"} />{run.playback.complete ? "REPLAY COMPLETE" : run.playback.playing ? "REPLAY IN PROGRESS" : "REPLAY PAUSED"}</div>
+      </section>
+
+      <section className="panel timeline-panel">
+        <div className="panel-heading"><div><div className="section-eyebrow">EVENT TIMELINE</div><h3>Execution events</h3></div><span className="subtle-count">{run.events.length} RECORDED</span></div>
+        <div className="timeline-layout">
+          <div className="timeline-list" role="list" aria-label="Execution event timeline">
+            {run.events.map((event, index) => {
+              const processed = index < run.playback.cursor;
+              return <button type="button" role="listitem" key={`${event.timestamp}-${event.type}-${index}`} className={`timeline-event ${selectedEventIndex === index ? "selected" : ""} ${processed ? "processed" : "pending"}`} onClick={() => setSelectedEventIndex(index)} aria-pressed={selectedEventIndex === index}>
+                <span className="timeline-marker" />
+                <span className="timeline-event-copy"><strong>{event.type.replaceAll("_", " ")}</strong><small>{eventSummary(event)}</small></span>
+                <time>{formatEventTime(event.timestamp)}</time>
+                {processed ? <span className="timeline-check">✓</span> : null}
+              </button>;
+            })}
+          </div>
+          <aside className="event-detail">
+            <div className="section-eyebrow">SELECTED EVENT</div>
+            {selectedEvent ? <><h4>{selectedEvent.type.replaceAll("_", " ")}</h4><p>{eventSummary(selectedEvent)}</p><div className="event-detail-meta"><span>Timestamp</span><code>{new Date(selectedEvent.timestamp).toISOString()}</code></div><pre>{JSON.stringify(selectedEvent, null, 2)}</pre></> : <p className="muted-note">Select an event to inspect its complete payload and timestamp.</p>}
+          </aside>
+        </div>
       </section>
 
       <div className="content-grid">
